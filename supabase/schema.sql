@@ -40,7 +40,6 @@ CREATE TABLE people (
   hourly_rate NUMERIC(10,2),
   hourly_rate_currency TEXT DEFAULT 'GBP',
   -- Shared fields
-  clickup_user_id TEXT,
   active BOOLEAN DEFAULT true,
   start_date DATE,
   notes TEXT,
@@ -101,7 +100,7 @@ CREATE TABLE time_entries (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
   person_id UUID REFERENCES people(id) ON DELETE SET NULL,
-  clickup_user_id TEXT,
+  clickup_user_email TEXT,
   clickup_task_id TEXT,
   clickup_subtask_id TEXT,
   clickup_entry_id TEXT UNIQUE,
@@ -198,7 +197,7 @@ CREATE TABLE clickup_sync_log (
 -- INDEXES
 -- ============================================
 
-CREATE INDEX idx_people_clickup_user_id ON people(clickup_user_id);
+CREATE INDEX idx_people_email ON people(email);
 CREATE INDEX idx_people_active ON people(active);
 CREATE INDEX idx_projects_client_id ON projects(client_id);
 CREATE INDEX idx_projects_clickup_task_id ON projects(clickup_task_id);

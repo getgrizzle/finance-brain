@@ -32,11 +32,48 @@ const emptyPerson: Partial<Person> = {
   exchange_rate_to_gbp: 1.0,
   hourly_rate: null,
   hourly_rate_currency: 'GBP',
-  clickup_user_id: '',
   active: true,
   start_date: null,
   notes: '',
 };
+
+// Defined outside PeoplePage so React sees a stable component identity across renders.
+// This prevents the input from being unmounted/remounted (and losing focus) on every keystroke.
+function InputField({
+  label,
+  field,
+  type = 'text',
+  suffix,
+  value,
+  onChange,
+}: {
+  label: string;
+  field: string;
+  type?: string;
+  suffix?: string;
+  value: string;
+  onChange: (field: string, value: unknown) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <div className="flex items-center gap-2">
+        <input
+          type={type}
+          value={value}
+          onChange={e =>
+            onChange(
+              field,
+              type === 'number' ? (e.target.value ? parseFloat(e.target.value) : null) : e.target.value
+            )
+          }
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        {suffix && <span className="text-sm text-gray-500 whitespace-nowrap">{suffix}</span>}
+      </div>
+    </div>
+  );
+}
 
 export default function PeoplePage() {
   const [people, setPeople] = useState<Person[]>([]);
@@ -98,35 +135,10 @@ export default function PeoplePage() {
     setEditingPerson(prev => ({ ...prev, [field]: value }));
   }
 
-  const InputField = ({
-    label,
-    field,
-    type = 'text',
-    suffix,
-  }: {
-    label: string;
-    field: string;
-    type?: string;
-    suffix?: string;
-  }) => (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      <div className="flex items-center gap-2">
-        <input
-          type={type}
-          value={String((editingPerson as Record<string, unknown>)[field] ?? '')}
-          onChange={e =>
-            updateField(
-              field,
-              type === 'number' ? (e.target.value ? parseFloat(e.target.value) : null) : e.target.value
-            )
-          }
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        {suffix && <span className="text-sm text-gray-500 whitespace-nowrap">{suffix}</span>}
-      </div>
-    </div>
-  );
+  // Helper to read a field value as a string for the InputField component
+  function fieldValue(field: string): string {
+    return String((editingPerson as Record<string, unknown>)[field] ?? '');
+  }
 
   return (
     <div>
@@ -155,7 +167,6 @@ export default function PeoplePage() {
                   <th className="text-right px-6 py-3 text-sm font-medium text-gray-500">Monthly Cost</th>
                   <th className="text-right px-6 py-3 text-sm font-medium text-gray-500">Hourly Rate</th>
                   <th className="text-center px-6 py-3 text-sm font-medium text-gray-500">Status</th>
-                  <th className="text-left px-6 py-3 text-sm font-medium text-gray-500">ClickUp ID</th>
                   <th className="text-right px-6 py-3 text-sm font-medium text-gray-500">Actions</th>
                 </tr>
               </thead>
@@ -188,9 +199,6 @@ export default function PeoplePage() {
                     <td className="px-6 py-3 text-center">
                       <StatusBadge active={person.active} />
                     </td>
-                    <td className="px-6 py-3 text-sm text-gray-500 font-mono">
-                      {person.clickup_user_id || '-'}
-                    </td>
                     <td className="px-6 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
@@ -211,7 +219,7 @@ export default function PeoplePage() {
                 ))}
                 {people.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
                       No people added yet. Click &quot;Add Person&quot; to get started.
                     </td>
                   </tr>
@@ -231,9 +239,13 @@ export default function PeoplePage() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <InputField label="Name" field="name" />
-            <InputField label="Email" field="email" type="email" />
+            <InputField label="Name" field="name" value={fieldValue('name')} onChange={updateField} />
+            <InputField label="Email" field="email" type="email" value={fieldValue('email')} onChange={updateField} />
           </div>
+
+          <p className="text-xs text-gray-500">
+            The email address is used to match this person to their ClickUp time entries during sync.
+          </p>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
@@ -255,10 +267,10 @@ export default function PeoplePage() {
             <div className="space-y-4 p-4 bg-blue-50 rounded-lg">
               <h3 className="font-medium text-blue-800">In-House UK Details</h3>
               <div className="grid grid-cols-2 gap-4">
-                <InputField label="Annual Salary" field="annual_salary_gbp" type="number" suffix="GBP" />
-                <InputField label="Employer NI %" field="employer_ni_pct" type="number" suffix="%" />
-                <InputField label="Pension %" field="pension_pct" type="number" suffix="%" />
-                <InputField label="Other Monthly Benefits" field="other_monthly_benefits_gbp" type="number" suffix="GBP" />
+                <InputField label="Annual Salary" field="annual_salary_gbp" type="number" suffix="GBP" value={fieldValue('annual_salary_gbp')} onChange={updateField} />
+                <InputField label="Employer NI %" field="employer_ni_pct" type="number" suffix="%" value={fieldValue('employer_ni_pct')} onChange={updateField} />
+                <InputField label="Pension %" field="pension_pct" type="number" suffix="%" value={fieldValue('pension_pct')} onChange={updateField} />
+                <InputField label="Other Monthly Benefits" field="other_monthly_benefits_gbp" type="number" suffix="GBP" value={fieldValue('other_monthly_benefits_gbp')} onChange={updateField} />
               </div>
               {editingPerson.annual_salary_gbp && (
                 <div className="text-sm text-blue-700 bg-blue-100 p-2 rounded">
@@ -274,12 +286,12 @@ export default function PeoplePage() {
             <div className="space-y-4 p-4 bg-purple-50 rounded-lg">
               <h3 className="font-medium text-purple-800">In-House Remote Details</h3>
               <div className="grid grid-cols-2 gap-4">
-                <InputField label="Country" field="country" />
-                <InputField label="Salary Currency" field="salary_currency" />
-                <InputField label="Annual Salary" field="annual_salary" type="number" />
-                <InputField label="Exchange Rate to GBP" field="exchange_rate_to_gbp" type="number" />
-                <InputField label="Remote.com Fee" field="remote_monthly_fee_usd" type="number" suffix="USD/mo" />
-                <InputField label="Monthly Benefits" field="monthly_benefits_gbp" type="number" suffix="GBP" />
+                <InputField label="Country" field="country" value={fieldValue('country')} onChange={updateField} />
+                <InputField label="Salary Currency" field="salary_currency" value={fieldValue('salary_currency')} onChange={updateField} />
+                <InputField label="Annual Salary" field="annual_salary" type="number" value={fieldValue('annual_salary')} onChange={updateField} />
+                <InputField label="Exchange Rate to GBP" field="exchange_rate_to_gbp" type="number" value={fieldValue('exchange_rate_to_gbp')} onChange={updateField} />
+                <InputField label="Remote.com Fee" field="remote_monthly_fee_usd" type="number" suffix="USD/mo" value={fieldValue('remote_monthly_fee_usd')} onChange={updateField} />
+                <InputField label="Monthly Benefits" field="monthly_benefits_gbp" type="number" suffix="GBP" value={fieldValue('monthly_benefits_gbp')} onChange={updateField} />
               </div>
               {editingPerson.annual_salary && (
                 <div className="text-sm text-purple-700 bg-purple-100 p-2 rounded">
@@ -295,7 +307,7 @@ export default function PeoplePage() {
             <div className="space-y-4 p-4 bg-amber-50 rounded-lg">
               <h3 className="font-medium text-amber-800">Freelancer Hourly Details</h3>
               <div className="grid grid-cols-2 gap-4">
-                <InputField label="Hourly Rate" field="hourly_rate" type="number" />
+                <InputField label="Hourly Rate" field="hourly_rate" type="number" value={fieldValue('hourly_rate')} onChange={updateField} />
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Currency</label>
                   <select
@@ -323,17 +335,14 @@ export default function PeoplePage() {
           )}
 
           {/* Common Fields */}
-          <div className="grid grid-cols-2 gap-4">
-            <InputField label="ClickUp User ID" field="clickup_user_id" />
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-              <input
-                type="date"
-                value={editingPerson.start_date || ''}
-                onChange={e => updateField('start_date', e.target.value || null)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+            <input
+              type="date"
+              value={editingPerson.start_date || ''}
+              onChange={e => updateField('start_date', e.target.value || null)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
 
           <div className="flex items-center gap-2">

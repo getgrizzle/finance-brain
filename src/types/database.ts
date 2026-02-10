@@ -21,7 +21,6 @@ export interface Person {
   hourly_rate: number | null;
   hourly_rate_currency: string | null;
   // Shared
-  clickup_user_id: string | null;
   active: boolean;
   start_date: string | null;
   notes: string | null;
@@ -67,7 +66,7 @@ export interface TimeEntry {
   id: string;
   project_id: string;
   person_id: string | null;
-  clickup_user_id: string | null;
+  clickup_user_email: string | null;
   clickup_task_id: string | null;
   clickup_subtask_id: string | null;
   clickup_entry_id: string | null;

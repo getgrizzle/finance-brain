@@ -137,20 +137,26 @@ export async function POST(request: NextRequest) {
               const timeEntries = await getTaskTimeEntries(subtask.id);
 
               for (const entry of timeEntries) {
-                // Try to match ClickUp user to a person in our system
-                const { data: person } = await supabase
-                  .from('people')
-                  .select('id')
-                  .eq('clickup_user_id', String(entry.user.id))
-                  .single();
+                // Match ClickUp user to a person by email (case-insensitive)
+                const userEmail = entry.user.email?.toLowerCase() || null;
+                let personId: string | null = null;
+
+                if (userEmail) {
+                  const { data: person } = await supabase
+                    .from('people')
+                    .select('id')
+                    .ilike('email', userEmail)
+                    .single();
+                  personId = person?.id || null;
+                }
 
                 await supabase
                   .from('time_entries')
                   .upsert(
                     {
                       project_id: project.id,
-                      person_id: person?.id || null,
-                      clickup_user_id: String(entry.user.id),
+                      person_id: personId,
+                      clickup_user_email: userEmail,
                       clickup_task_id: task.id,
                       clickup_subtask_id: subtask.id,
                       clickup_entry_id: entry.id,

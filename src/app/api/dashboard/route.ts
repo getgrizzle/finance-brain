@@ -96,13 +96,15 @@ export async function GET(request: NextRequest) {
       0
     );
 
-    // Total tracked hours by in-house people
+    // Total tracked hours by in-house people (matched by email)
     const inHousePeople = peopleList.filter(
       p => p.type === 'in_house_uk' || p.type === 'in_house_remote'
     );
-    const inHouseClickupIds = new Set(inHousePeople.map(p => p.clickup_user_id).filter(Boolean));
+    const inHouseEmails = new Set(
+      inHousePeople.map(p => p.email?.toLowerCase()).filter(Boolean)
+    );
     const inHouseTrackedHours = timeEntriesList
-      .filter(te => inHouseClickupIds.has(te.clickup_user_id))
+      .filter(te => te.clickup_user_email && inHouseEmails.has(te.clickup_user_email.toLowerCase()))
       .reduce((sum, te) => sum + Number(te.hours), 0);
 
     // Agency P&L
