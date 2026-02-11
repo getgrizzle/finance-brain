@@ -16,11 +16,21 @@ export default function FixedCostsPage() {
   const [editing, setEditing] = useState<Partial<FixedCost>>({ name: '', amount_gbp: 0, category: '', active: true });
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchCosts = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/fixed-costs');
-    if (res.ok) setCosts(await res.json());
+    try {
+      const res = await fetch('/api/fixed-costs');
+      const json = await res.json();
+      if (!res.ok) {
+        console.error('Failed to fetch fixed costs:', json);
+      } else {
+        setCosts(json);
+      }
+    } catch (err) {
+      console.error('Network error fetching fixed costs:', err);
+    }
     setLoading(false);
   }, []);
 
@@ -29,29 +39,49 @@ export default function FixedCostsPage() {
   function openCreate() {
     setEditing({ name: '', amount_gbp: 0, category: '', active: true });
     setIsEditing(false);
+    setError(null);
     setModalOpen(true);
   }
 
   function openEdit(cost: FixedCost) {
     setEditing({ ...cost });
     setIsEditing(true);
+    setError(null);
     setModalOpen(true);
   }
 
   async function handleSave() {
     setSaving(true);
+    setError(null);
     try {
+      const skipFields = new Set(['id', 'created_at', 'updated_at']);
+      const cleaned: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(editing as Record<string, unknown>)) {
+        if (skipFields.has(key)) continue;
+        cleaned[key] = val === '' ? null : val;
+      }
+
       const url = isEditing ? `/api/fixed-costs/${editing.id}` : '/api/fixed-costs';
       const method = isEditing ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing),
+        body: JSON.stringify(cleaned),
       });
-      if (res.ok) {
-        setModalOpen(false);
-        fetchCosts();
+      const json = await res.json();
+      if (!res.ok) {
+        const msg = json.error || `Server returned ${res.status}`;
+        console.error('Save failed:', json);
+        setError(msg);
+        return;
       }
+      setModalOpen(false);
+      setError(null);
+      fetchCosts();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error';
+      console.error('Save error:', err);
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -143,6 +173,11 @@ export default function FixedCostsPage() {
             <input type="checkbox" id="fc-active" checked={editing.active ?? true} onChange={e => setEditing(prev => ({ ...prev, active: e.target.checked }))} className="rounded border-gray-300" />
             <label htmlFor="fc-active" className="text-sm text-gray-700">Active</label>
           </div>
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <span className="font-medium">Error:</span> {error}
+            </div>
+          )}
           <div className="flex justify-end gap-3 pt-4 border-t">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving || !editing.name}>{saving ? 'Saving...' : isEditing ? 'Update' : 'Create'}</Button>

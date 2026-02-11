@@ -13,11 +13,21 @@ export default function ExchangeRatesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState({ month: '', currency_from: 'USD', currency_to: 'GBP', rate: '' });
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchRates = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/exchange-rates');
-    if (res.ok) setRates(await res.json());
+    try {
+      const res = await fetch('/api/exchange-rates');
+      const json = await res.json();
+      if (!res.ok) {
+        console.error('Failed to fetch exchange rates:', json);
+      } else {
+        setRates(json);
+      }
+    } catch (err) {
+      console.error('Network error fetching exchange rates:', err);
+    }
     setLoading(false);
   }, []);
 
@@ -25,14 +35,27 @@ export default function ExchangeRatesPage() {
 
   async function handleSave() {
     setSaving(true);
+    setError(null);
     try {
-      await fetch('/api/exchange-rates', {
+      const res = await fetch('/api/exchange-rates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...editing, rate: parseFloat(editing.rate) }),
       });
+      const json = await res.json();
+      if (!res.ok) {
+        const msg = json.error || `Server returned ${res.status}`;
+        console.error('Save failed:', json);
+        setError(msg);
+        return;
+      }
       setModalOpen(false);
+      setError(null);
       fetchRates();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error';
+      console.error('Save error:', err);
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -45,7 +68,7 @@ export default function ExchangeRatesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Exchange Rates</h1>
           <p className="text-gray-500 mt-1">Manage currency conversion rates per month</p>
         </div>
-        <Button onClick={() => { setEditing({ month: '', currency_from: 'USD', currency_to: 'GBP', rate: '' }); setModalOpen(true); }}>
+        <Button onClick={() => { setEditing({ month: '', currency_from: 'USD', currency_to: 'GBP', rate: '' }); setError(null); setModalOpen(true); }}>
           <Plus size={16} /> Add Rate
         </Button>
       </div>
@@ -113,6 +136,11 @@ export default function ExchangeRatesPage() {
             <input type="number" step="0.000001" value={editing.rate} onChange={e => setEditing(prev => ({ ...prev, rate: e.target.value }))}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" placeholder="0.79" />
           </div>
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <span className="font-medium">Error:</span> {error}
+            </div>
+          )}
           <div className="flex justify-end gap-3 pt-4 border-t">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving || !editing.month || !editing.rate}>

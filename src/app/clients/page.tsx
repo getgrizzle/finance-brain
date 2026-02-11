@@ -15,11 +15,21 @@ export default function ClientsPage() {
   const [editing, setEditing] = useState<Partial<Client>>({ name: '', clickup_folder_id: '', active: true });
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchClients = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/clients');
-    if (res.ok) setClients(await res.json());
+    try {
+      const res = await fetch('/api/clients');
+      const json = await res.json();
+      if (!res.ok) {
+        console.error('Failed to fetch clients:', json);
+      } else {
+        setClients(json);
+      }
+    } catch (err) {
+      console.error('Network error fetching clients:', err);
+    }
     setLoading(false);
   }, []);
 
@@ -28,29 +38,49 @@ export default function ClientsPage() {
   function openCreate() {
     setEditing({ name: '', clickup_folder_id: '', active: true });
     setIsEditing(false);
+    setError(null);
     setModalOpen(true);
   }
 
   function openEdit(client: Client) {
     setEditing({ ...client });
     setIsEditing(true);
+    setError(null);
     setModalOpen(true);
   }
 
   async function handleSave() {
     setSaving(true);
+    setError(null);
     try {
+      const skipFields = new Set(['id', 'created_at', 'updated_at']);
+      const cleaned: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(editing as Record<string, unknown>)) {
+        if (skipFields.has(key)) continue;
+        cleaned[key] = val === '' ? null : val;
+      }
+
       const url = isEditing ? `/api/clients/${editing.id}` : '/api/clients';
       const method = isEditing ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing),
+        body: JSON.stringify(cleaned),
       });
-      if (res.ok) {
-        setModalOpen(false);
-        fetchClients();
+      const json = await res.json();
+      if (!res.ok) {
+        const msg = json.error || `Server returned ${res.status}`;
+        console.error('Save failed:', json);
+        setError(msg);
+        return;
       }
+      setModalOpen(false);
+      setError(null);
+      fetchClients();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error';
+      console.error('Save error:', err);
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -129,6 +159,11 @@ export default function ClientsPage() {
             <input type="checkbox" id="client-active" checked={editing.active ?? true} onChange={e => setEditing(prev => ({ ...prev, active: e.target.checked }))} className="rounded border-gray-300" />
             <label htmlFor="client-active" className="text-sm text-gray-700">Active</label>
           </div>
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <span className="font-medium">Error:</span> {error}
+            </div>
+          )}
           <div className="flex justify-end gap-3 pt-4 border-t">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving || !editing.name}>{saving ? 'Saving...' : isEditing ? 'Update' : 'Create'}</Button>

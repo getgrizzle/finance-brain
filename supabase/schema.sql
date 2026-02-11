@@ -225,17 +225,20 @@ ALTER TABLE exchange_rates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE monthly_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE clickup_sync_log ENABLE ROW LEVEL SECURITY;
 
--- Policies: allow authenticated users full access (internal tool)
-CREATE POLICY "Authenticated users can do everything" ON people FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON clients FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON projects FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON monthly_revenue FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON time_entries FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON freelancer_costs FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON fixed_costs FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON exchange_rates FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON monthly_snapshots FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Authenticated users can do everything" ON clickup_sync_log FOR ALL USING (auth.role() = 'authenticated');
+-- Policies: allow full access for internal tool
+-- Using permissive policies for both anon and authenticated roles.
+-- Auth is not yet implemented, so API routes hit Supabase with the anon key.
+-- Once auth is added, tighten these to 'authenticated' only.
+CREATE POLICY "Allow full access" ON people FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON clients FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON projects FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON monthly_revenue FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON time_entries FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON freelancer_costs FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON fixed_costs FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON exchange_rates FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON monthly_snapshots FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow full access" ON clickup_sync_log FOR ALL USING (true) WITH CHECK (true);
 
 -- ============================================
 -- UPDATED_AT TRIGGER

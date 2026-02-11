@@ -15,25 +15,30 @@ export default function RevenuePage() {
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    const [clientsRes, revenueRes] = await Promise.all([
-      fetch('/api/clients'),
-      fetch(`/api/revenue?month=${month}`),
-    ]);
-    if (clientsRes.ok) {
-      const clientsData = await clientsRes.json();
-      setClients(clientsData.filter((c: Client) => c.active));
-    }
-    if (revenueRes.ok) {
-      const revenueData: MonthlyRevenue[] = await revenueRes.json();
-      setRevenue(revenueData);
-      const amountMap: Record<string, string> = {};
-      revenueData.forEach(r => {
-        amountMap[r.client_id] = String(r.amount_gbp);
-      });
-      setAmounts(amountMap);
+    try {
+      const [clientsRes, revenueRes] = await Promise.all([
+        fetch('/api/clients'),
+        fetch(`/api/revenue?month=${month}`),
+      ]);
+      if (clientsRes.ok) {
+        const clientsData = await clientsRes.json();
+        setClients(clientsData.filter((c: Client) => c.active));
+      }
+      if (revenueRes.ok) {
+        const revenueData: MonthlyRevenue[] = await revenueRes.json();
+        setRevenue(revenueData);
+        const amountMap: Record<string, string> = {};
+        revenueData.forEach(r => {
+          amountMap[r.client_id] = String(r.amount_gbp);
+        });
+        setAmounts(amountMap);
+      }
+    } catch (err) {
+      console.error('Error fetching revenue data:', err);
     }
     setLoading(false);
   }, [month]);
@@ -42,12 +47,23 @@ export default function RevenuePage() {
 
   async function saveRevenue(clientId: string) {
     setSaving(clientId);
-    const amount = parseFloat(amounts[clientId] || '0');
-    await fetch('/api/revenue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_id: clientId, month, amount_gbp: amount }),
-    });
+    setSaveError(null);
+    try {
+      const amount = parseFloat(amounts[clientId] || '0');
+      const res = await fetch('/api/revenue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId, month, amount_gbp: amount }),
+      });
+      if (!res.ok) {
+        const json = await res.json();
+        console.error('Save revenue failed:', json);
+        setSaveError(json.error || `Server returned ${res.status}`);
+      }
+    } catch (err) {
+      console.error('Save revenue error:', err);
+      setSaveError(err instanceof Error ? err.message : 'Network error');
+    }
     setSaving(null);
   }
 
@@ -65,6 +81,12 @@ export default function RevenuePage() {
         </div>
         <MonthPicker value={month} onChange={setMonth} />
       </div>
+
+      {saveError && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <span className="font-medium">Error:</span> {saveError}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center h-64">

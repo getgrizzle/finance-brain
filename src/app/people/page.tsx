@@ -82,11 +82,21 @@ export default function PeoplePage() {
   const [editingPerson, setEditingPerson] = useState<Partial<Person>>(emptyPerson);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchPeople = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/people');
-    if (res.ok) setPeople(await res.json());
+    try {
+      const res = await fetch('/api/people');
+      const json = await res.json();
+      if (!res.ok) {
+        console.error('Failed to fetch people:', json);
+      } else {
+        setPeople(json);
+      }
+    } catch (err) {
+      console.error('Network error fetching people:', err);
+    }
     setLoading(false);
   }, []);
 
@@ -97,29 +107,50 @@ export default function PeoplePage() {
   function openCreate() {
     setEditingPerson({ ...emptyPerson });
     setIsEditing(false);
+    setError(null);
     setModalOpen(true);
   }
 
   function openEdit(person: Person) {
     setEditingPerson({ ...person });
     setIsEditing(true);
+    setError(null);
     setModalOpen(true);
   }
 
   async function handleSave() {
     setSaving(true);
+    setError(null);
     try {
+      // Strip read-only fields and convert empty strings to null
+      const skipFields = new Set(['id', 'created_at', 'updated_at']);
+      const cleaned: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(editingPerson as Record<string, unknown>)) {
+        if (skipFields.has(key)) continue;
+        cleaned[key] = val === '' ? null : val;
+      }
+
       const url = isEditing ? `/api/people/${editingPerson.id}` : '/api/people';
       const method = isEditing ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingPerson),
+        body: JSON.stringify(cleaned),
       });
-      if (res.ok) {
-        setModalOpen(false);
-        fetchPeople();
+      const json = await res.json();
+      if (!res.ok) {
+        const msg = json.error || `Server returned ${res.status}`;
+        console.error('Save failed:', json);
+        setError(msg);
+        return;
       }
+      setModalOpen(false);
+      setError(null);
+      fetchPeople();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error';
+      console.error('Save error:', err);
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -367,6 +398,12 @@ export default function PeoplePage() {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
+
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <span className="font-medium">Error:</span> {error}
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-4 border-t">
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
