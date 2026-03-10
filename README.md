@@ -1,6 +1,6 @@
-# Finance Brain - Agency Profitability Dashboard
+# Finance Brain + Time Tracking Dashboard
 
-Internal profitability tracking tool for digital agencies. Integrates with ClickUp for time tracking data and calculates project, client, and agency-level profitability.
+Internal tooling for Grizzle — an agency profitability dashboard and live time tracking viewer, both powered by ClickUp.
 
 ## Features
 
@@ -10,6 +10,7 @@ Internal profitability tracking tool for digital agencies. Integrates with Click
 - **Fixed Costs** - Track monthly overheads (software, office, etc.)
 - **Agency Dashboard** - Monthly P&L with revenue, costs, profit margins, utilization rates, and bench time
 - **Exchange Rates** - Manual currency conversion rates (USD to GBP) per month
+- **Time Tracking Dashboard** - Live view of how the team is spending time, broken down by role, client, and task type
 
 ## Tech Stack
 
@@ -47,8 +48,29 @@ cp .env.example .env.local
 Required variables:
 - `NEXT_PUBLIC_SUPABASE_URL` - Your Supabase project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Your Supabase anon/public key
-- `CLICKUP_API_TOKEN` - Your ClickUp personal access token
-- `CLICKUP_WORKSPACE_ID` - Your ClickUp workspace ID
+- `CLICKUP_API_TOKEN` - Your ClickUp personal access token (see below)
+- `CLICKUP_WORKSPACE_ID` - Your ClickUp workspace/team ID (see below)
+- `CLICKUP_TEAM_ID` - Same value as `CLICKUP_WORKSPACE_ID` — used by the Time Tracking Dashboard
+
+### How to get a ClickUp Personal API Token
+
+1. Log in to ClickUp and click your avatar (bottom-left) → **Settings**.
+2. In the left nav, go to **Apps**.
+3. Under **API Token**, click **Generate** (or copy your existing token).
+4. Paste it as `CLICKUP_API_TOKEN` in `.env.local`.
+
+> Keep this token secret — it grants full access to your ClickUp workspace.
+
+### How to find your ClickUp Team ID
+
+Your **Team ID** equals your **Workspace ID**.
+
+1. Open any ClickUp URL while logged in:
+   `https://app.clickup.com/14330021/...`
+2. The number after `app.clickup.com/` is your Team ID.
+3. Alternatively: **Settings → Integrations → API → Workspace ID**.
+
+Set this as both `CLICKUP_TEAM_ID` and `CLICKUP_WORKSPACE_ID`.
 
 ### 3. Database Setup
 
@@ -191,3 +213,62 @@ Environment variables needed in Vercel:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `CLICKUP_API_TOKEN`
 - `CLICKUP_WORKSPACE_ID`
+- `CLICKUP_TEAM_ID`
+
+---
+
+## Time Tracking Dashboard
+
+Navigate to `/time-tracking` (or **Time Tracking** in the sidebar).
+
+### Views
+
+| View | URL | Description |
+|---|---|---|
+| Hours by Person + Role | `/time-tracking/hours-by-person` | Stacked bar per team member, coloured by delivery role |
+| Week-on-Week Trends | `/time-tracking/trends` | Stacked bar by week; toggle all-team or per-person |
+| Hours by Client | `/time-tracking/hours-by-client` | Horizontal bar per client, segmented by team member; absolute / % toggle |
+| Automatable vs Strategic | `/time-tracking/automatable` | Donut summary + weekly trend + per-person automatable task list |
+
+### Global filters
+
+- **Date range** — Last 7d / 30d / 90d presets or custom picker. Defaults to last 30 days.
+- **Team member** — Multi-select to focus on specific people.
+
+Filters are stored in the URL query string so links are shareable.
+
+### Data
+
+Data is fetched live from the ClickUp API on every page load — no database writes. Each time entry is enriched with the task's `⭐️ Client` and `⭐️ Delivery Role (drop down)` custom field values.
+
+---
+
+## Customising classification (`config.js`)
+
+Edit **`config.js`** at the project root.
+
+### `ROLE_CATEGORY`
+
+Maps each ClickUp delivery role to a category used in charts:
+
+```js
+export const ROLE_CATEGORY = {
+  "Account Manager": "delivery",
+  "Strategist": "strategic",
+  "Manager": "internal",
+  // add / edit as needed
+}
+```
+
+Valid categories: `delivery`, `strategic`, `internal`, `other`. Unmapped roles show as `"untagged"`.
+
+### `AUTOMATABLE_KEYWORDS`
+
+A task is classified as **automatable** if its name (lowercased) contains any listed string. All other tasks are **strategic**.
+
+```js
+export const AUTOMATABLE_KEYWORDS = [
+  "ship draft", "check client feedback", "upload",
+  // add more as needed
+]
+```

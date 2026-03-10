@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   DollarSign,
   RefreshCw,
+  Clock,
 } from 'lucide-react';
 
 const navItems = [
@@ -22,6 +23,7 @@ const navItems = [
   { href: '/fixed-costs', label: 'Fixed Costs', icon: Receipt },
   { href: '/exchange-rates', label: 'Exchange Rates', icon: ArrowLeftRight },
   { href: '/sync', label: 'ClickUp Sync', icon: RefreshCw },
+  { href: '/time-tracking', label: 'Time Tracking', icon: Clock },
 ];
 
 export default function Sidebar() {
@@ -37,7 +39,7 @@ export default function Sidebar() {
         <ul className="space-y-1">
           {navItems.map(item => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
             return (
               <li key={item.href}>
                 <Link
